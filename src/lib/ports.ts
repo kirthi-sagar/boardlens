@@ -38,7 +38,8 @@ export interface AppSettings {
   coordinates: boolean; engine: EngineConfig; offlineRequested: boolean
 }
 export interface LibraryPort {
-  positions(): Promise<SavedPosition[]>; save(p: SavedPosition): Promise<void>; remove(id: string): Promise<void>
+  organize(ids: string[], tags: string[], folder?: string | null): Promise<SavedPosition[]>
+ positions(): Promise<SavedPosition[]>; save(p: SavedPosition): Promise<void>; remove(id: string): Promise<void>
   folders(): Promise<Folder[]>; saveFolder(f: Folder): Promise<void>; removeFolder(id: string): Promise<void>
   due(now?: number): Promise<SavedPosition[]>; review(id: string, rating: Sm2Rating): Promise<void>
   exportJson(): Promise<string>; importJson(data: string, mode: 'merge' | 'replace', confirmed?: boolean): Promise<void>

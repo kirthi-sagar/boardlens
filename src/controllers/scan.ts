@@ -19,11 +19,19 @@ export function useScan(navigate: () => void, acceptPaste = false) {
   function cancel() {
     generation.current++; scanner.cancel(); setImage(undefined); select(undefined); report('')
   }
-  async function open(source: Blob | Promise<Blob>, name = 'Image') {
+  async function open(source: Blob | Promise<Blob>, name = 'Image', fullPage = false) {
     cancel()
     const id = generation.current
     try {
-      const next = await decode(await source)
+      const blob = await source
+      if (id !== generation.current) return
+      if (fullPage) {
+        const result = await scanner.scan(blob, { sourceLabel: safeName(name) })
+        if (id !== generation.current) return
+        if (!result) { report('No board found. Try cropping a region.'); return }
+        handoff(result); navigate(); return
+      }
+      const next = await decode(blob)
       if (id !== generation.current) { next.close(); return }
       setImage(next); setLabel(safeName(name)); rotate(0)
     } catch (e) { if (id === generation.current) report(String(e)) }

@@ -73,6 +73,31 @@ export async function openLibrary(name = 'boardlens', warn: (msg: string) => voi
     exportGames, review,
     async positions() { return memory ? structuredClone(memory.positions) : db.positions.toArray() },
     async folders() { return memory ? structuredClone(memory.folders) : db.folders.toArray() },
+    async organize(ids, tags, folder) {
+      const pending = new Set(ids)
+      let result: SavedPosition[] = []
+      await mutate(data => {
+        if (folder != null && !data.folders.some(f => f.id === folder)) throw Error('Unknown folder')
+        const updatedAt = Date.now()
+        result = data.positions.map(p => {
+          if (!pending.delete(p.id)) return p
+          const merged = [...p.tags]
+          const seen = new Set(merged.map(t => t.trim().toLowerCase()))
+          for (const raw of tags) {
+            const tag = raw.trim(), key = tag.toLowerCase()
+            if (!tag || seen.has(key)) continue
+            if (tag.length > 500 || merged.length >= 100) throw new RangeError('Tag limit exceeded')
+            seen.add(key); merged.push(tag)
+          }
+          const destination = folder === undefined ? p.folder : folder
+          if (merged.length === p.tags.length && destination === p.folder) return p
+          return { ...p, tags: merged, folder: destination, updatedAt }
+        })
+        if (pending.size) throw Error('Missing position')
+        data.positions = result
+      })
+      return result
+    },
     async save(p) {
       await encode(p)
       await mutate(data => {

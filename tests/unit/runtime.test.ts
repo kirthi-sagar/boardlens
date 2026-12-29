@@ -9,6 +9,27 @@ import { parseInfo } from '../../src/lib/uci'
 import { schedule } from '../../src/lib/sm2'
 import { viewport } from '../../src/lib/crop-math'
 const fen = new Chess().fen()
+test('bulk organization merges tags, preserves history and rolls back invalid batches', async () => {
+  const db = await openLibrary(crypto.randomUUID())
+  try {
+    await db.saveFolder({ id: 'study', name: 'Study', createdAt: 1 })
+    for (const id of ['a', 'b', 'c']) {
+      await db.save({ ...newPosition(fen, id), id, tags: [id], repetitions: 4 })
+    }
+    const rows = await db.organize(['a','b'], ['A','Fork','fork'], 'study')
+    expect(rows.map(p => [p.folder, p.tags, p.repetitions])).toEqual([
+      ['study', ['a','Fork'], 4], ['study', ['b','A','Fork'], 4], [null, ['c'], 4]
+    ])
+    await expect(db.organize(['a','b'], Array.from({length:98}, (_,i)=>String(i)), null)).rejects.toThrow()
+    await expect(db.organize(['a'], [], 'missing')).rejects.toThrow()
+    await expect(db.organize(['a','missing'], [], null)).rejects.toThrow()
+    expect(await db.positions()).toEqual(rows)
+    await db.organize(['a','b'], ['Review'])
+    expect((await db.positions())[0]?.folder).toBe('study')
+    await db.organize(['a','b'], [], null)
+    expect((await db.positions())[0]).toMatchObject({folder:null,tags:['a','Fork','Review']})
+  } finally { db.close() }
+})
 test('metadata and legality', () => {
   expect(candidateRights(fen.split(' ')[0]!)).toBe('KQkq')
   expect(() => position(compose('8/8/8/4k3/4K3/8/8/8'))).toThrow()
