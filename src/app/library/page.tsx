@@ -4,19 +4,47 @@ import { useWorkspace } from '@/components/workspace'
 import { handoff } from '@/lib/handoff'
 import { download } from '@/lib/download'
 import { validateBackup } from '@/lib/backup'
-import type { SavedPosition } from '@/lib/ports'
+import type { Folder, SavedPosition } from '@/lib/ports'
+import { FolderOpen, Tags } from 'lucide-react'
+import {
+  FolderManager,
+  OrganizationFields,
+  organization,
+} from '@/components/organization'
 export default function Library() {
   const { db } = useWorkspace(),
     [rows, set] = useState<SavedPosition[]>(),
     [query, search] = useState(''),
     [error, report] = useState(''),
     [sort, order] = useState('Recent')
+  const [folders, setFolders] = useState<Folder[]>([]),
+    [folder, selectFolder] = useState(''),
+    [tag, selectTag] = useState(''),
+    [editing, edit] = useState('')
+  async function reload(id: string) {
+    if (!db) return
+    const [positions, list] = await Promise.all([db.positions(), db.folders()])
+    set(positions)
+    setFolders(list.sort((a, b) => a.name.localeCompare(b.name)))
+    selectFolder(id)
+    edit('')
+    selectTag('')
+    search('')
+  }
   useEffect(() => {
-    db?.positions()
-      .then(set)
-      .catch(() => report('Unable to read positions.'))
+    reload('').catch(() => report('Unable to read positions.'))
   }, [db])
+  const tags = new Map<string, string>()
+  for (const p of rows ?? [])
+    for (const t of p.tags) if (t.trim()) tags.set(t.toLowerCase(), t)
+  const active = folders.find((f) => f.id === folder)
   const visible = rows
+    ?.filter(
+      (p) =>
+        (folder === '' ||
+          p.folder === (folder === 'unfiled:' ? null : folder)) &&
+        (!tag || p.tags.some((t) => t.toLowerCase() === tag)),
+    )
     ?.filter((p) =>
       [p.title, p.notes, ...p.tags]
         .join(' ')
@@ -58,6 +86,64 @@ export default function Library() {
           Back up
         </button>
       </div>
+      <section className="panel" aria-label="Organization">
+        <div className="stack">
+          <div className="actions">
+            <label>
+              <FolderOpen size={18} />
+              Folder
+              <select
+                value={folder}
+                onChange={(e) => {
+                  selectFolder(e.target.value)
+                  edit('')
+                }}
+              >
+                <option value="">All folders</option>
+                <option value="unfiled:">Unfiled</option>
+                {folders.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <FolderManager
+              key={folder}
+              active={active}
+              folders={folders}
+              reload={reload}
+            />
+          </div>
+          <div className="actions">
+            <Tags size={18} />
+            <strong className="text-sm">Tags</strong>
+            {[...tags].sort().map(([key, name]) => (
+              <button
+                key={key}
+                aria-pressed={tag === key}
+                className={tag === key ? 'solid break-all' : 'btn break-all'}
+                onClick={() => selectTag(tag === key ? '' : key)}
+              >
+                {name}
+              </button>
+            ))}
+            {!tags.size && <p>Add tags when saving or editing a position.</p>}
+            {(folder || tag || query) && (
+              <button
+                className="text-sm underline cursor-pointer"
+                onClick={() => {
+                  selectFolder('')
+                  selectTag('')
+                  search('')
+                }}
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
       <details>
         <summary className="cursor-pointer text-sm font-semibold">
           Restore or export
@@ -81,7 +167,7 @@ export default function Library() {
                 )
                   return
                 await db.importJson(raw, 'merge')
-                set(await db.positions())
+                await reload('')
                 report('')
               } catch {
                 report('Could not merge this backup. Check the file.')
@@ -126,7 +212,69 @@ export default function Library() {
                 {new Date(p.updatedAt).toLocaleDateString()} ·{' '}
                 {p.fen.split(' ')[1] === 'w' ? 'White' : 'Black'} to move
               </p>
-              <p>{p.notes}</p>
+              <div className="actions text-sm text-primary">
+                <FolderOpen size={16} />
+                <span className="break-all">
+                  {folders.find((f) => f.id === p.folder)?.name ?? 'Unfiled'}
+                </span>
+                {p.tags.map((t, i) => (
+                  <button
+                    key={i}
+                    className="cursor-pointer rounded-md bg-primary/10 px-2 py-1 break-all hover:underline"
+                    onClick={() => selectTag(t.toLowerCase())}
+                  >
+                    #{t}
+                  </button>
+                ))}
+              </div>
+              {editing === p.id ? (
+                <form
+                  className="stack"
+                  onSubmit={async (e) => {
+                    e.preventDefault()
+                    if (!db) return
+                    const data = new FormData(e.currentTarget)
+                    try {
+                      await db.save({
+                        ...p,
+                        ...organization(data),
+                        notes: String(data.get('notes') ?? ''),
+                      })
+                      set(await db.positions())
+                      edit('')
+                      report('')
+                      selectTag('')
+                      selectFolder('')
+                      search('')
+                    } catch {
+                      report('Could not update this position.')
+                    }
+                  }}
+                >
+                  <OrganizationFields folders={folders} position={p} />
+                  <label>
+                    Notes
+                    <textarea
+                      className="w-full"
+                      name="notes"
+                      maxLength={100000}
+                      defaultValue={p.notes}
+                    />
+                  </label>
+                  <div className="actions">
+                    <button className="solid">Save changes</button>
+                    <button
+                      className="btn"
+                      type="button"
+                      onClick={() => edit('')}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                p.notes && <p>{p.notes}</p>
+              )}
               <div className="actions">
                 <button
                   className="solid"
@@ -147,14 +295,10 @@ export default function Library() {
                 </button>
                 <button
                   className="btn"
-                  onClick={async () => {
-                    const notes = prompt('Position notes', p.notes)
-                    if (notes === null || !db) return
-                    await db.save({ ...p, notes })
-                    set(await db.positions())
-                  }}
+                  onClick={() => edit(p.id)}
+                  disabled={editing === p.id}
                 >
-                  Edit notes
+                  Edit details
                 </button>
                 <button
                   className="btn"
@@ -165,6 +309,7 @@ export default function Library() {
                     ) {
                       await db.remove(p.id)
                       set(await db.positions())
+                      selectTag('')
                     }
                   }}
                 >

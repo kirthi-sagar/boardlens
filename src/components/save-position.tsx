@@ -2,13 +2,25 @@
 import { useState } from 'react'
 import { useWorkspace } from './workspace'
 import { sanConverter } from '@/lib/chess-fen'
-import type { SavedPosition } from '@/lib/ports'
+import type { Folder, SavedPosition } from '@/lib/ports'
+import { OrganizationFields, organization } from './organization'
 export default function Save({ fen }: { fen: string }) {
   const { db } = useWorkspace(),
     [mode, set] = useState(''),
     [message, report] = useState(''),
     [saved, remember] = useState<SavedPosition>(),
     [busy, run] = useState(false)
+  const [folders, setFolders] = useState<Folder[]>([])
+  async function open(next: string) {
+    if (!db) return
+    try {
+      setFolders(await db.folders())
+      report('')
+      set(next)
+    } catch {
+      report('Unable to read folders.')
+    }
+  }
   const card = mode === 'card'
   return (
     <>
@@ -16,14 +28,16 @@ export default function Save({ fen }: { fen: string }) {
         <button
           className="solid"
           data-testid="save-position"
-          onClick={() => set('save')}
+          disabled={busy}
+          onClick={() => open('save')}
         >
           Save position
         </button>
         <button
           className="btn"
           data-testid="create-card"
-          onClick={() => set('card')}
+          disabled={busy}
+          onClick={() => open('card')}
         >
           Create card
         </button>
@@ -42,9 +56,7 @@ export default function Save({ fen }: { fen: string }) {
               const row: SavedPosition = {
                 id: crypto.randomUUID(),
                 fen,
-                folder: null,
                 notes: '',
-                tags: [],
                 createdAt: now,
                 updatedAt: now,
                 repetitions: 0,
@@ -52,6 +64,7 @@ export default function Save({ fen }: { fen: string }) {
                 easeFactor: 2.5,
                 dueAt: now,
                 ...saved,
+                ...organization(data),
                 title: String(data.get('title')).trim() || 'Position',
                 ...(card
                   ? {
@@ -86,6 +99,7 @@ export default function Save({ fen }: { fen: string }) {
             maxLength={120}
             required
           />
+          <OrganizationFields folders={folders} position={saved} />
           {card && (
             <input
               name="solution"
