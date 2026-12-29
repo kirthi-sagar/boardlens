@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync, readdirSync, mkdirSync, rmSync, existsSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { realpathSync, readFileSync, writeFileSync, readdirSync, mkdirSync, rmSync, existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join, basename } from 'node:path'
 import assert from 'node:assert/strict'
@@ -44,11 +45,22 @@ const runtime = {
   engine: group('stockfish', engine + '/bin', [js, wasm]) + js,
   pdf: pdfRoot, inventory
 }
-const lock = JSON.parse(readFileSync('package-lock.json'))
 const notices = [readFileSync('THIRD_PARTY_NOTICES.md', 'utf8')]
-for (const [dir, meta] of Object.entries(lock.packages)) {
-  if (!dir || meta.dev || !existsSync(dir + '/package.json')) continue
-  const p = JSON.parse(readFileSync(dir + '/package.json'))
+const installed = new Map()
+function collectDependencies(dir) {
+  const file = join(dir, 'package.json')
+  const manifest = JSON.parse(readFileSync(file, 'utf8'))
+  if (dir !== process.cwd()) installed.set(dir, manifest)
+  const paths = createRequire(file).resolve.paths('dependency').filter(path => path.startsWith(join(process.cwd(), 'node_modules')))
+  for (const name of Object.keys({ ...manifest.dependencies, ...manifest.optionalDependencies, ...manifest.peerDependencies })) {
+    const base = paths.find(path => existsSync(join(path, name, 'package.json')))
+    if (!base) continue
+    const target = realpathSync(join(base, name))
+    if (!installed.has(target) && target !== process.cwd()) collectDependencies(target)
+  }
+}
+collectDependencies(process.cwd())
+for (const [dir, p] of installed) {
   notices.push('## ' + p.name + ' ' + p.version + ' — ' + (p.license || 'REVIEW REQUIRED'))
   for (const f of readdirSync(dir, { withFileTypes: true })) {
     if (f.isFile() && /^(LICENSE|LICENCE|NOTICE|COPYING|ThirdPartyNotices)(\.|$)/i.test(f.name))

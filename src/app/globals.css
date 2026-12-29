@@ -1,0 +1,13 @@
+@import 'tailwindcss';
+@theme {
+  --color-background: #f7f8f4;
+  --color-foreground: #162a22;
+  --color-muted: #54655e;
+  --color-primary: #18543d;
+  --color-panel: #fff;
+  --font-sans: system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --color-background:#162a22; --color-foreground:#fff; --color-muted:#d5e4db; --color-primary:#addcba; --color-panel:#233c32; }
+}
+:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 4px; }
