@@ -9,7 +9,7 @@ export function localPdf(): PdfPort {
   function cancel() { revision++; for (const task of tasks) task.cancel(); tasks.clear() }
   async function dispose() {
     generation++; cancel()
-    const previous = doc ?? loading
+    const previous = loading
     doc = loading = undefined
     await previous?.destroy()
   }
@@ -24,11 +24,10 @@ export function localPdf(): PdfPort {
       const local = new URL(base, location.origin).href
       loading = pdf.getDocument({
         data, password, cMapUrl: local + 'cmaps/', cMapPacked: true,
-        standardFontDataUrl: local + 'standard_fonts/', wasmUrl: local + 'wasm/', isEvalSupported: false
+        standardFontDataUrl: local + 'standard_fonts/', wasmUrl: local + 'wasm/'
       })
       const opened = await loading.promise
       if (job === generation) doc = opened
-      else await opened.destroy()
     },
     async render(number, thumbnail = false) {
       if (!doc) throw Error('Open a PDF first')

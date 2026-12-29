@@ -8,6 +8,8 @@ for (const file of readdirSync('out', { recursive: true, withFileTypes: true }))
   const path = file.parentPath + '/' + file.name
   const url = path.slice(3)
   if (/\.map$|^\/(sw\.js|offline\.json)$/.test(url)) continue
+  // Clean URL hosts redirect generated error documents instead of serving their bytes.
+  if (url === '/404.html' || url === '/_not-found.html') continue
   const data = readFileSync(path)
   const route = url === '/index.html' ? '/' : url.replace(/\.html$/, '')
   items.push({ url: routes.includes(route) ? route : url, bytes: data.length, hash: sha(data) })

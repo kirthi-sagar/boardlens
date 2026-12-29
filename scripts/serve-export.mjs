@@ -11,7 +11,7 @@ const mime = {
 createServer((req, res) => {
   try {
     const url = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
-    const path = resolve(root, '.' + (url === '/' ? '/index.html' : extname(url) ? url : url + '.html'))
+    const path = resolve(root, '.' + (url === '/' ? '/index.html' : extname(url) || url.lastIndexOf('/') > 0 ? url : url + '.html'))
     if (!path.startsWith(root + sep) || req.method !== 'GET') throw Error()
     const body = readFileSync(path)
     res.writeHead(200, { 'Content-Type': mime[extname(path)] ?? 'application/octet-stream' })
