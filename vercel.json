@@ -1,0 +1,14 @@
+{
+  "buildCommand":"npm run build","outputDirectory":"out","cleanUrls":true,
+  "headers":[
+    {"source":"/(models|ort|stockfish|pdfjs)/:hash([a-f0-9]{20})/(.*)","headers":[
+      {"key":"Cache-Control","value":"public, max-age=31536000, immutable"}]},
+    {"source":"/(sw.js|runtime.json|offline.json)","headers":[{"key":"Cache-Control","value":"no-cache"}]},
+    {"source":"/(.*)","headers":[
+      {"key":"Referrer-Policy","value":"no-referrer"},
+      {"key":"X-Content-Type-Options","value":"nosniff"},
+      {"key":"Permissions-Policy","value":"camera=(), microphone=(), display-capture=(self)"},
+      {"key":"Content-Security-Policy","value":"default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; connect-src 'self' blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:; font-src 'self' data:"}
+    ]}
+  ]
+}

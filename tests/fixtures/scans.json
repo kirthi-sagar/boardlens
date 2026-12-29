@@ -1,0 +1,32 @@
+[
+  {
+    "category": "clean-green",
+    "file": "clean-green.png",
+    "placement": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R"
+  },
+  {
+    "category": "clean-brown",
+    "file": "clean-brown.png",
+    "placement": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R"
+  },
+  {
+    "category": "book",
+    "file": "book.png",
+    "placement": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R"
+  },
+  {
+    "category": "hatched",
+    "file": "hatched.png",
+    "placement": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R"
+  },
+  {
+    "category": "arrow",
+    "file": "arrow.png",
+    "placement": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R"
+  },
+  {
+    "category": "negative",
+    "file": "negative.png",
+    "placement": null
+  }
+]

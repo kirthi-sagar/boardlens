@@ -1,0 +1,25 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run test:core
+      - if: hashFiles('package-lock.json') != ''
+        run: |
+          npm ci
+          npm run build:runtime
+          npm test
+      - if: hashFiles('src/app/page.tsx') != '' && hashFiles('package-lock.json') != ''
+        run: |
+          npm run build
+          npx playwright install --with-deps chromium firefox webkit
+          npm run test:e2e
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'

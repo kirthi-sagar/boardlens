@@ -1,0 +1,49 @@
+{
+  "name": "boardlens",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "postinstall": "node scripts/copy-assets.mjs",
+    "prebuild": "node scripts/copy-assets.mjs",
+    "build": "next build --turbopack",
+    "postbuild": "node scripts/build-offline-manifest.mjs",
+    "dev": "next dev --turbopack",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests/unit",
+    "test:core": "node tests/core.test.mjs && node tests/build.test.mjs && node tests/offline.test.mjs",
+    "test:e2e": "playwright test",
+    "bench:scanner": "node scripts/bench-scanner.mjs",
+    "build:runtime": "npm run typecheck && node scripts/build-runtime.mjs"
+  },
+  "dependencies": {
+    "@scoriiu/fenshot": "latest",
+    "chess.js": "^1.4",
+    "dexie": "^4",
+    "lucide-react": "latest",
+    "next": "^16",
+    "onnxruntime-web": "^1.26",
+    "pdfjs-dist": "latest",
+    "react": "^19",
+    "react-chessboard": "^5",
+    "react-dom": "^19",
+    "stockfish": "latest",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55",
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "esbuild": "^0.27",
+    "fake-indexeddb": "^6",
+    "tailwindcss": "^4",
+    "typescript": "^5.9",
+    "vitest": "^4"
+  }
+}
