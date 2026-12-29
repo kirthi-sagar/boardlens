@@ -1,5 +1,6 @@
 'use client'
 import { useState, useEffect } from 'react'
+import { BulkOrganize } from '@/components/bulk-organize'
 import { useWorkspace } from '@/components/workspace'
 import { handoff } from '@/lib/handoff'
 import { download } from '@/lib/download'
@@ -21,10 +22,20 @@ export default function Library() {
     [folder, selectFolder] = useState(''),
     [tag, selectTag] = useState(''),
     [editing, edit] = useState('')
+  const [selected, select] = useState(new Set<string>())
+  const [busy, setBusy] = useState(false)
+  const [notice, notify] = useState('')
+  useEffect(() => {
+    select(new Set())
+    notify('')
+    edit('')
+  }, [folder, tag, query])
   async function reload(id: string) {
     if (!db) return
     const [positions, list] = await Promise.all([db.positions(), db.folders()])
     set(positions)
+    select(new Set())
+    notify('')
     setFolders(list.sort((a, b) => a.name.localeCompare(b.name)))
     selectFolder(id)
     edit('')
@@ -188,6 +199,43 @@ export default function Library() {
           ))}
         </div>
       </details>
+      {visible && visible.length > 0 && !editing && (
+        <BulkOrganize
+          key={selected.size ? 'active' : 'idle'}
+          folders={folders}
+          total={visible.length}
+          count={selected.size}
+          busy={busy}
+          toggleAll={(checked) => {
+            notify('')
+            select(new Set(checked ? visible.map((p) => p.id) : []))
+          }}
+          apply={async (tags, destination) => {
+            if (!db || busy) return
+            const ids = visible
+              .filter((p) => selected.has(p.id))
+              .map((p) => p.id)
+            setBusy(true)
+            report('')
+            try {
+              set(await db.organize(ids, tags, destination))
+              select(new Set())
+              notify(
+                `Changes saved for ${ids.length} ${ids.length === 1 ? 'position' : 'positions'}.`,
+              )
+            } catch (err) {
+              report(
+                err instanceof RangeError
+                  ? 'No changes saved. Each position can have up to 100 tags of 500 characters each.'
+                  : 'No changes saved. Refresh the library and try again.',
+              )
+            } finally {
+              setBusy(false)
+            }
+          }}
+        />
+      )}
+      {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
       {visible?.length === 0 && (
         <div className="panel text-center">
@@ -204,9 +252,32 @@ export default function Library() {
       )}
       <div className="grid gap-4 md:grid-cols-2">
         {visible?.map((p) => (
-          <article className="panel" key={p.id}>
+          <article
+            className={
+              selected.has(p.id) ? 'panel ring-2 ring-primary' : 'panel'
+            }
+            key={p.id}
+          >
             <div className="stack">
-              <h2 className="break-all">{p.title}</h2>
+              <div className="flex items-center gap-3">
+                {!editing && (
+                  <input
+                    type="checkbox"
+                    className="size-5 shrink-0 cursor-pointer"
+                    disabled={busy}
+                    aria-label={`Select ${p.title}`}
+                    checked={selected.has(p.id)}
+                    onChange={(e) => {
+                      const next = new Set(selected)
+                      if (e.target.checked) next.add(p.id)
+                      else next.delete(p.id)
+                      notify('')
+                      select(next)
+                    }}
+                  />
+                )}
+                <h2 className="break-all">{p.title}</h2>
+              </div>
               <p>
                 {p.solutionUci ? 'Flashcard · ' : ''}
                 {new Date(p.updatedAt).toLocaleDateString()} ·{' '}
@@ -296,12 +367,13 @@ export default function Library() {
                 <button
                   className="btn"
                   onClick={() => edit(p.id)}
-                  disabled={editing === p.id}
+                  disabled={editing === p.id || selected.size > 0}
                 >
                   Edit details
                 </button>
                 <button
                   className="btn"
+                  disabled={selected.size > 0}
                   onClick={async () => {
                     if (
                       db &&
